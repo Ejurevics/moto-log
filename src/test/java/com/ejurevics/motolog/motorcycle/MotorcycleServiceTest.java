@@ -1,0 +1,143 @@
+package com.ejurevics.motolog.motorcycle;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class MotorcycleServiceTest {
+
+    @Mock
+    private MotorcycleRepository repository;
+
+    private MotorcycleService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new MotorcycleService(repository);
+    }
+
+    @Test
+    void create_normalizesPlateAndSaves() {
+        when(repository.existsByPlate("ABC1D23")).thenReturn(false);
+        when(repository.save(any(Motorcycle.class))).thenAnswer(invocation -> withId(invocation.getArgument(0), 1L));
+
+        MotorcycleResponse response = service.create(new MotorcycleRequest(" CG 160 ", 2020, 15300, "abc-1d23"));
+
+        ArgumentCaptor<Motorcycle> saved = ArgumentCaptor.forClass(Motorcycle.class);
+        verify(repository).save(saved.capture());
+        assertThat(saved.getValue().getPlate()).isEqualTo("ABC1D23");
+        assertThat(saved.getValue().getModel()).isEqualTo("CG 160");
+        assertThat(response).isEqualTo(new MotorcycleResponse(1L, "CG 160", 2020, 15300, "ABC1D23"));
+    }
+
+    @Test
+    void create_withoutPlate_skipsUniquenessCheck() {
+        when(repository.save(any(Motorcycle.class))).thenAnswer(invocation -> withId(invocation.getArgument(0), 1L));
+
+        MotorcycleResponse response = service.create(new MotorcycleRequest("CG 160", 2020, 0, "  "));
+
+        assertThat(response.plate()).isNull();
+        verify(repository, never()).existsByPlate(anyString());
+    }
+
+    @Test
+    void create_withDuplicatePlate_throwsConflict() {
+        when(repository.existsByPlate("ABC1234")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.create(new MotorcycleRequest("CG 160", 2020, 0, "ABC1234")))
+                .isInstanceOf(DuplicatePlateException.class)
+                .hasMessageContaining("ABC1234");
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void findAll_mapsEveryMotorcycle() {
+        when(repository.findAll()).thenReturn(List.of(
+                withId(new Motorcycle("CG 160", 2020, 100, null), 1L),
+                withId(new Motorcycle("XRE 300", 2023, 200, "ABC1D23"), 2L)));
+
+        assertThat(service.findAll())
+                .extracting(MotorcycleResponse::id)
+                .containsExactly(1L, 2L);
+    }
+
+    @Test
+    void findById_whenMissing_throwsNotFound() {
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.findById(99L))
+                .isInstanceOf(MotorcycleNotFoundException.class)
+                .hasMessageContaining("99");
+    }
+
+    @Test
+    void update_changesAllFields() {
+        Motorcycle existing = withId(new Motorcycle("CG 160", 2020, 100, null), 1L);
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.existsByPlateAndIdNot("ABC1234", 1L)).thenReturn(false);
+
+        MotorcycleResponse response = service.update(1L, new MotorcycleRequest("CG 160 Titan", 2021, 50, "abc 1234"));
+
+        assertThat(response).isEqualTo(new MotorcycleResponse(1L, "CG 160 Titan", 2021, 50, "ABC1234"));
+    }
+
+    @Test
+    void update_withPlateOfAnotherMotorcycle_throwsConflict() {
+        Motorcycle existing = withId(new Motorcycle("CG 160", 2020, 100, null), 1L);
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.existsByPlateAndIdNot("ABC1234", 1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.update(1L, new MotorcycleRequest("CG 160", 2020, 100, "ABC1234")))
+                .isInstanceOf(DuplicatePlateException.class);
+        assertThat(existing.getPlate()).isNull();
+    }
+
+    @Test
+    void update_whenMissing_throwsNotFound() {
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.update(99L, new MotorcycleRequest("CG 160", 2020, 0, null)))
+                .isInstanceOf(MotorcycleNotFoundException.class);
+    }
+
+    @Test
+    void delete_removesExistingMotorcycle() {
+        Motorcycle existing = withId(new Motorcycle("CG 160", 2020, 100, null), 1L);
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+
+        service.delete(1L);
+
+        verify(repository).delete(existing);
+    }
+
+    @Test
+    void delete_whenMissing_throwsNotFound() {
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.delete(99L))
+                .isInstanceOf(MotorcycleNotFoundException.class);
+        verify(repository, never()).delete(any());
+    }
+
+    /** Simula o id que o banco geraria ao salvar. */
+    private static Motorcycle withId(Motorcycle motorcycle, Long id) {
+        ReflectionTestUtils.setField(motorcycle, "id", id);
+        return motorcycle;
+    }
+}

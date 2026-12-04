@@ -1,0 +1,59 @@
+package com.ejurevics.motolog.motorcycle;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+public class MotorcycleService {
+
+    private final MotorcycleRepository repository;
+
+    MotorcycleService(MotorcycleRepository repository) {
+        this.repository = repository;
+    }
+
+    @Transactional
+    public MotorcycleResponse create(MotorcycleRequest request) {
+        Motorcycle motorcycle = MotorcycleMapper.toEntity(request);
+        if (motorcycle.getPlate() != null && repository.existsByPlate(motorcycle.getPlate())) {
+            throw new DuplicatePlateException(motorcycle.getPlate());
+        }
+        return MotorcycleMapper.toResponse(repository.save(motorcycle));
+    }
+
+    @Transactional(readOnly = true)
+    public List<MotorcycleResponse> findAll() {
+        return repository.findAll().stream()
+                .map(MotorcycleMapper::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public MotorcycleResponse findById(Long id) {
+        return MotorcycleMapper.toResponse(getOrThrow(id));
+    }
+
+    @Transactional
+    public MotorcycleResponse update(Long id, MotorcycleRequest request) {
+        Motorcycle motorcycle = getOrThrow(id);
+        String plate = MotorcycleMapper.normalizePlate(request.plate());
+        if (plate != null && repository.existsByPlateAndIdNot(plate, id)) {
+            throw new DuplicatePlateException(plate);
+        }
+        MotorcycleMapper.updateEntity(motorcycle, request);
+        return MotorcycleMapper.toResponse(motorcycle);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        Motorcycle motorcycle = getOrThrow(id);
+        repository.delete(motorcycle);
+    }
+
+    private Motorcycle getOrThrow(Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new MotorcycleNotFoundException(id));
+    }
+}
