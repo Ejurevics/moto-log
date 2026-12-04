@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: moto-log
+  config:
+    # Em desenvolvimento, lê as variáveis do arquivo .env na raiz (se existir).
+    # Em CI/produção, as variáveis vêm do ambiente.
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      # O schema é criado pelo Flyway; o Hibernate só confere se as entidades batem com o banco.
+      ddl-auto: validate
+    open-in-view: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
