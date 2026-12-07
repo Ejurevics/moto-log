@@ -52,6 +52,15 @@ public class MotorcycleService {
         repository.delete(motorcycle);
     }
 
+    /**
+     * Devolve a entidade para outras funcionalidades (ex.: manutenções) que precisam se relacionar com a moto.
+     * Lança 404 se ela não existir. Participa da transação de quem chama, então a entidade
+     * devolvida continua gerenciada e alterações nela são salvas no fim da transação.
+     */
+    public Motorcycle findEntityById(Long id) {
+        return getOrThrow(id);
+    }
+
     private Motorcycle getOrThrow(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new MotorcycleNotFoundException(id));

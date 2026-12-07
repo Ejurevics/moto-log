@@ -66,6 +66,13 @@ public class Motorcycle {
         this.currentKm = currentKm;
     }
 
+    /** Atualiza o km atual se o informado for maior. O odômetro nunca anda para trás por causa de uma manutenção. */
+    public void raiseKmTo(int km) {
+        if (km > currentKm) {
+            currentKm = km;
+        }
+    }
+
     public String getPlate() {
         return plate;
     }
