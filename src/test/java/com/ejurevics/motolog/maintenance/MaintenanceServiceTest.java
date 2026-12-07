@@ -8,6 +8,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -118,26 +122,30 @@ class MaintenanceServiceTest {
     // ---------- listagem e filtro ----------
 
     @Test
-    void findAll_withoutPeriod_usesWideDefaults() {
+    void findAll_withoutPeriod_usesWideDefaultsAndFixedOrder() {
         givenMotorcycleExists();
-        when(repository.findByMotorcycleIdAndServiceDateBetweenOrderByServiceDateDescIdDesc(
-                MOTO_ID, MaintenanceService.MIN_DATE, MaintenanceService.MAX_DATE))
-                .thenReturn(List.of(maintenance(5L, APRIL_1, 9_000)));
+        PageRequest expectedPage = PageRequest.of(0, 20, MaintenanceService.LIST_ORDER);
+        when(repository.findByMotorcycleIdAndServiceDateBetween(
+                MOTO_ID, MaintenanceService.MIN_DATE, MaintenanceService.MAX_DATE, expectedPage))
+                .thenReturn(new PageImpl<>(List.of(maintenance(5L, APRIL_1, 9_000)), expectedPage, 1));
 
-        assertThat(service.findAll(MOTO_ID, null, null))
+        assertThat(service.findAll(MOTO_ID, null, null, 0, 20).getContent())
                 .extracting(MaintenanceResponse::id)
                 .containsExactly(5L);
     }
 
     @Test
-    void findAll_withPeriod_passesDatesToRepository() {
+    void findAll_withPeriod_passesDatesAndCapsPageSize() {
         givenMotorcycleExists();
         LocalDate from = LocalDate.of(2026, 1, 1);
         LocalDate to = LocalDate.of(2026, 6, 30);
+        when(repository.findByMotorcycleIdAndServiceDateBetween(eq(MOTO_ID), eq(from), eq(to), any(Pageable.class)))
+                .thenReturn(Page.empty());
 
-        service.findAll(MOTO_ID, from, to);
+        service.findAll(MOTO_ID, from, to, 1, 1000);
 
-        verify(repository).findByMotorcycleIdAndServiceDateBetweenOrderByServiceDateDescIdDesc(MOTO_ID, from, to);
+        verify(repository).findByMotorcycleIdAndServiceDateBetween(
+                MOTO_ID, from, to, PageRequest.of(1, 100, MaintenanceService.LIST_ORDER));
     }
 
     @Test
@@ -145,7 +153,7 @@ class MaintenanceServiceTest {
         LocalDate from = LocalDate.of(2026, 6, 30);
         LocalDate to = LocalDate.of(2026, 1, 1);
 
-        assertThatThrownBy(() -> service.findAll(MOTO_ID, from, to))
+        assertThatThrownBy(() -> service.findAll(MOTO_ID, from, to, 0, 20))
                 .isInstanceOf(InvalidPeriodException.class);
         verifyNoInteractions(repository);
     }
@@ -154,7 +162,7 @@ class MaintenanceServiceTest {
     void findAll_whenMotorcycleMissing_throws404() {
         when(motorcycleService.findEntityById(99L)).thenThrow(new MotorcycleNotFoundException(99L));
 
-        assertThatThrownBy(() -> service.findAll(99L, null, null))
+        assertThatThrownBy(() -> service.findAll(99L, null, null, 0, 20))
                 .isInstanceOf(MotorcycleNotFoundException.class);
     }
 

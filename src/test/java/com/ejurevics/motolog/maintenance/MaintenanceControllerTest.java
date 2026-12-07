@@ -4,6 +4,9 @@ import com.ejurevics.motolog.motorcycle.MotorcycleNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -143,21 +146,35 @@ class MaintenanceControllerTest {
     }
 
     @Test
-    void findAll_withoutPeriod_passesNulls() throws Exception {
-        when(service.findAll(eq(1L), isNull(), isNull())).thenReturn(List.of(RESPONSE));
+    void findAll_withoutParams_passesNullsAndDefaultPage() throws Exception {
+        when(service.findAll(eq(1L), isNull(), isNull(), eq(0), eq(20)))
+                .thenReturn(new PageImpl<>(List.of(RESPONSE), PageRequest.of(0, 20), 1));
 
         mockMvc.perform(get(BASE))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(10));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(10))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
     }
 
     @Test
-    void findAll_withPeriod_parsesIsoDates() throws Exception {
-        mockMvc.perform(get(BASE).param("from", "2026-01-01").param("to", "2026-06-30"))
+    void findAll_withPeriodAndPage_parsesParams() throws Exception {
+        when(service.findAll(1L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30), 1, 10))
+                .thenReturn(Page.empty(PageRequest.of(1, 10)));
+
+        mockMvc.perform(get(BASE).param("from", "2026-01-01").param("to", "2026-06-30")
+                        .param("page", "1").param("size", "10"))
                 .andExpect(status().isOk());
 
-        verify(service).findAll(1L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30));
+        verify(service).findAll(1L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30), 1, 10);
+    }
+
+    @Test
+    void findAll_withNegativePage_returns400() throws Exception {
+        mockMvc.perform(get(BASE).param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.page").exists());
+        verifyNoInteractions(service);
     }
 
     @Test
@@ -171,7 +188,7 @@ class MaintenanceControllerTest {
     void findAll_withFromAfterTo_returns400() throws Exception {
         LocalDate from = LocalDate.of(2026, 6, 30);
         LocalDate to = LocalDate.of(2026, 1, 1);
-        when(service.findAll(1L, from, to)).thenThrow(new InvalidPeriodException(from, to));
+        when(service.findAll(1L, from, to, 0, 20)).thenThrow(new InvalidPeriodException(from, to));
 
         mockMvc.perform(get(BASE).param("from", "2026-06-30").param("to", "2026-01-01"))
                 .andExpect(status().isBadRequest())

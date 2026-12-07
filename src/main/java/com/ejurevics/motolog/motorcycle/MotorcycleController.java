@@ -1,11 +1,15 @@
 package com.ejurevics.motolog.motorcycle;
 
+import com.ejurevics.motolog.shared.pagination.PageRequests;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,11 +19,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
-import java.util.List;
 
 @RestController
 @RequestMapping("/motorcycles")
@@ -49,10 +53,16 @@ class MotorcycleController {
     }
 
     @GetMapping
-    @Operation(summary = "Listar motos")
-    @ApiResponse(responseCode = "200", description = "Lista de motos")
-    List<MotorcycleResponse> findAll() {
-        return service.findAll();
+    @Operation(summary = "Listar motos", description = "Paginado e ordenado por modelo (A→Z).")
+    @ApiResponse(responseCode = "200", description = "Página de motos")
+    @ApiResponse(responseCode = "400", description = "Parâmetros de paginação inválidos",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    PagedModel<MotorcycleResponse> findAll(
+            @Parameter(description = "Número da página, começando em 0")
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @Parameter(description = "Itens por página (máximo " + PageRequests.MAX_SIZE + ")")
+            @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) @Min(1) int size) {
+        return new PagedModel<>(service.findAll(page, size));
     }
 
     @GetMapping("/{id}")

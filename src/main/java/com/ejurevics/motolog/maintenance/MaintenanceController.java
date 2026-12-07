@@ -1,5 +1,6 @@
 package com.ejurevics.motolog.maintenance;
 
+import com.ejurevics.motolog.shared.pagination.PageRequests;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -7,6 +8,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import org.springframework.data.web.PagedModel;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -23,7 +26,6 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 import java.time.LocalDate;
-import java.util.List;
 
 @RestController
 @RequestMapping("/motorcycles/{motorcycleId}/maintenances")
@@ -59,19 +61,23 @@ class MaintenanceController {
 
     @GetMapping
     @Operation(summary = "Listar manutenções",
-            description = "Ordenadas da mais recente para a mais antiga. O período é opcional e inclusivo.")
-    @ApiResponse(responseCode = "200", description = "Lista de manutenções")
-    @ApiResponse(responseCode = "400", description = "Período inválido (from depois de to)",
+            description = "Paginado, da mais recente para a mais antiga. O período é opcional e inclusivo.")
+    @ApiResponse(responseCode = "200", description = "Página de manutenções")
+    @ApiResponse(responseCode = "400", description = "Período ou paginação inválidos",
             content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "Moto não encontrada",
             content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
-    List<MaintenanceResponse> findAll(
+    PagedModel<MaintenanceResponse> findAll(
             @PathVariable Long motorcycleId,
             @Parameter(description = "Data inicial (inclusiva)", example = "2026-01-01")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @Parameter(description = "Data final (inclusiva)", example = "2026-12-31")
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return service.findAll(motorcycleId, from, to);
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @Parameter(description = "Número da página, começando em 0")
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @Parameter(description = "Itens por página (máximo " + PageRequests.MAX_SIZE + ")")
+            @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) @Min(1) int size) {
+        return new PagedModel<>(service.findAll(motorcycleId, from, to, page, size));
     }
 
     @GetMapping("/{id}")
