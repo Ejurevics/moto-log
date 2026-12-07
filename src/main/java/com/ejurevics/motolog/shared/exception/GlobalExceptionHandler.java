@@ -1,5 +1,7 @@
 package com.ejurevics.motolog.shared.exception;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -22,6 +24,8 @@ import java.util.Map;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail handleNotFound(NotFoundException ex) {
@@ -54,9 +58,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     /** Rede de segurança: restrição do banco violada (ex.: duas requisições simultâneas com a mesma placa). */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail handleDataIntegrity(DataIntegrityViolationException ex) {
+        log.warn("Restrição do banco violada: {}", ex.getMostSpecificCause().getMessage());
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.CONFLICT, "A operação viola uma restrição dos dados.");
         problem.setTitle("Conflito");
+        return problem;
+    }
+
+    /**
+     * Qualquer erro não previsto: registra o stack trace no log e devolve 500 sem expor detalhes internos
+     * (nome de classe, SQL, caminho de arquivo) para o cliente.
+     */
+    @ExceptionHandler(Exception.class)
+    ProblemDetail handleUnexpected(Exception ex) {
+        log.error("Erro inesperado", ex);
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR, "Ocorreu um erro inesperado. Tente novamente mais tarde.");
+        problem.setTitle("Erro interno");
         return problem;
     }
 
