@@ -5,7 +5,7 @@ API REST para registrar e consultar o histórico de manutenção de uma moto, co
 [![CI](https://github.com/Ejurevics/moto-log/actions/workflows/ci.yml/badge.svg)](https://github.com/Ejurevics/moto-log/actions/workflows/ci.yml)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
 
-> 🚧 **Em desenvolvimento.** O backend já cadastra motos e registra manutenções com regras de km e filtro por período. Próximos passos: testes de integração, paginação, Docker da API e login.
+> 🚧 **Em desenvolvimento.** O backend já cadastra motos e registra manutenções com regras de km, filtro por período e paginação, com testes de integração contra PostgreSQL real. Próximos passos: Docker da API, release `v0.1.0` e login.
 
 ## Stack
 
@@ -13,7 +13,7 @@ API REST para registrar e consultar o histórico de manutenção de uma moto, co
 - **Banco:** PostgreSQL 18, com migrations versionadas pelo Flyway
 - **Documentação da API:** Swagger UI / OpenAPI (springdoc)
 - **Observabilidade:** Spring Boot Actuator (`/actuator/health`)
-- **Testes:** JUnit 5, Mockito
+- **Testes:** JUnit 5, Mockito, MockMvc, Testcontainers (PostgreSQL real nos testes de integração)
 - **Infra:** Docker Compose, GitHub Actions, Dependabot
 - **Front-end (planejado):** React, TypeScript, Vite, Tailwind
 
@@ -82,6 +82,21 @@ O Maven não precisa estar instalado: o projeto usa o Maven Wrapper (`mvnw`).
 
 Especificação OpenAPI em JSON: <http://localhost:8080/v3/api-docs>.
 
+### Paginação
+
+As listagens são paginadas com os parâmetros `page` (começa em `0`) e `size` (padrão `20`, máximo `100`; valores maiores viram `100`). A ordenação é fixa: motos por modelo (A→Z) e manutenções da mais recente para a mais antiga.
+
+```bash
+curl "http://localhost:8080/motorcycles?page=0&size=20"
+```
+
+```json
+{
+  "content": [{"id": 1, "model": "Honda CG 160 Fan", "modelYear": 2020, "currentKm": 15300, "plate": "ABC1D23"}],
+  "page": {"size": 20, "number": 0, "totalElements": 1, "totalPages": 1}
+}
+```
+
 ### Exemplo
 
 Cadastrar uma moto:
@@ -139,10 +154,11 @@ Os erros seguem o padrão [Problem Details (RFC 9457)](https://www.rfc-editor.or
 
 | Status | Quando |
 | --- | --- |
-| `400` | Dados inválidos, JSON malformado ou período com `from` depois de `to` |
+| `400` | Dados inválidos, JSON malformado, paginação inválida ou período com `from` depois de `to` |
 | `404` | Moto ou manutenção não encontrada |
 | `409` | Placa já cadastrada ou exclusão de moto com histórico |
 | `422` | Regra de negócio violada (sequência de km) |
+| `500` | Erro inesperado (detalhes só no log da aplicação) |
 
 Em erros de validação, o campo `errors` lista o problema de cada campo:
 
@@ -192,15 +208,21 @@ A API lê a configuração de variáveis de ambiente. Em desenvolvimento, elas v
 
 ## Testes
 
-Com o banco rodando (`docker compose up -d`):
+Basta o Docker estar rodando; não é preciso `docker compose` nem `.env`:
 
 ```bash
 ./mvnw test
 ```
 
-São testes unitários do service (JUnit 5 + Mockito, sem banco), testes da camada web (`@WebMvcTest`, cobrindo validação, status HTTP e formato dos erros) e um teste que sobe a aplicação inteira contra o banco, validando as migrations.
+Os testes de integração usam o [Testcontainers](https://testcontainers.com/) para subir um PostgreSQL 18 descartável, aplicar as migrations e destruí-lo no fim. O banco de desenvolvimento nunca é tocado.
 
-No CI (GitHub Actions), o build e os testes rodam em todo pull request, contra um PostgreSQL de serviço.
+| Tipo | O que cobre | Ferramentas |
+| --- | --- | --- |
+| Unitários de service | Regras de negócio isoladas (placa, km, períodos, paginação) | JUnit 5, Mockito |
+| Camada web | Validação, status HTTP, formato JSON e dos erros | `@WebMvcTest`, MockMvc |
+| Integração | Fluxos completos via HTTP com banco real: consultas da regra de km, filtro por período, paginação e restrições | `@SpringBootTest`, MockMvc, Testcontainers |
+
+No CI (GitHub Actions), o build e todos os testes rodam em todo pull request.
 
 ## Estrutura
 
@@ -215,7 +237,7 @@ moto-log/
 │   │   ├── java/com/ejurevics/motolog/
 │   │   │   ├── motorcycle/     # entidade, repository, service, controller, DTOs e mapper de motos
 │   │   │   ├── maintenance/    # idem para manutenções, incluindo a regra de km
-│   │   │   └── shared/         # tratamento global de erros e configuração do OpenAPI
+│   │   │   └── shared/         # tratamento global de erros, paginação e configuração do OpenAPI
 │   │   └── resources/
 │   │       ├── application.yml
 │   │       └── db/migration/   # scripts SQL versionados (Flyway)
@@ -231,13 +253,14 @@ O código é organizado **por funcionalidade**, cada uma com suas camadas de con
 
 - [ADR 0001: Estrutura de pacotes por funcionalidade](docs/adr/0001-estrutura-de-pacotes-por-funcionalidade.md)
 - [ADR 0002: Migrations com Flyway](docs/adr/0002-migrations-com-flyway.md)
+- [ADR 0003: Testes de integração com Testcontainers](docs/adr/0003-testes-de-integracao-com-testcontainers.md)
 
 ## Roadmap
 
 - [x] Setup: projeto Spring Boot, PostgreSQL no Docker Compose, health check e CI
 - [x] CRUD de motos
 - [x] Manutenções com regras de km e custo e filtro por período
-- [ ] Testes de integração, Swagger e paginação
+- [x] Testes de integração, Swagger e paginação
 - [ ] Docker da API e release `v0.1.0`
 - [ ] Login com Spring Security + JWT
 - [ ] Deploy da API e do banco, com backup
