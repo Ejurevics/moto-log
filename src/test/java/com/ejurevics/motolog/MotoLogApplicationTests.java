@@ -1,12 +1,9 @@
 package com.ejurevics.motolog;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 
-@SpringBootTest
-@Import(TestcontainersConfiguration.class)
-class MotoLogApplicationTests {
+/** Reaproveita o contexto dos testes de integração (mesmo container, sem custo extra). */
+class MotoLogApplicationTests extends IntegrationTest {
 
     /** Sobe o contexto inteiro: aplica as migrations e valida entidades e consultas JPQL contra o PostgreSQL. */
     @Test
