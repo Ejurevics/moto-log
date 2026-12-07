@@ -42,13 +42,22 @@ public class MotorcycleService {
         if (plate != null && repository.existsByPlateAndIdNot(plate, id)) {
             throw new DuplicatePlateException(plate);
         }
+        repository.findMaxMaintenanceKm(id)
+                .filter(maxKm -> request.currentKm() < maxKm)
+                .ifPresent(maxKm -> {
+                    throw new KmBelowLastMaintenanceException(request.currentKm(), maxKm);
+                });
         MotorcycleMapper.updateEntity(motorcycle, request);
         return MotorcycleMapper.toResponse(motorcycle);
     }
 
+    /** Moto com manutenções não pode ser excluída: o histórico é preservado (409). */
     @Transactional
     public void delete(Long id) {
         Motorcycle motorcycle = getOrThrow(id);
+        if (repository.hasMaintenances(id)) {
+            throw new MotorcycleHasMaintenancesException(id);
+        }
         repository.delete(motorcycle);
     }
 

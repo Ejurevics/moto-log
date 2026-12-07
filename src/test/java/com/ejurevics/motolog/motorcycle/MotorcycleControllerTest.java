@@ -212,6 +212,24 @@ class MotorcycleControllerTest {
     }
 
     @Test
+    void update_withKmBelowLastMaintenance_returns422() throws Exception {
+        when(service.update(eq(1L), any())).thenThrow(new KmBelowLastMaintenanceException(15300, 16000));
+
+        mockMvc.perform(put("/motorcycles/1").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.title").value("Regra de negócio violada"));
+    }
+
+    @Test
+    void delete_withMaintenances_returns409() throws Exception {
+        doThrow(new MotorcycleHasMaintenancesException(1L)).when(service).delete(1L);
+
+        mockMvc.perform(delete("/motorcycles/1"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("A moto 1 tem manutenções")));
+    }
+
+    @Test
     void delete_whenMissing_returns404() throws Exception {
         doThrow(new MotorcycleNotFoundException(99L)).when(service).delete(99L);
 
