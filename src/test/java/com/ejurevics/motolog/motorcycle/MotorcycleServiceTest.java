@@ -6,6 +6,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
@@ -67,14 +71,28 @@ class MotorcycleServiceTest {
     }
 
     @Test
-    void findAll_mapsEveryMotorcycle() {
-        when(repository.findAll()).thenReturn(List.of(
+    void findAll_mapsPageWithFixedOrder() {
+        PageRequest expected = PageRequest.of(0, 20, MotorcycleService.LIST_ORDER);
+        when(repository.findAll(expected)).thenReturn(new PageImpl<>(List.of(
                 withId(new Motorcycle("CG 160", 2020, 100, null), 1L),
-                withId(new Motorcycle("XRE 300", 2023, 200, "ABC1D23"), 2L)));
+                withId(new Motorcycle("XRE 300", 2023, 200, "ABC1D23"), 2L)), expected, 2));
 
-        assertThat(service.findAll())
-                .extracting(MotorcycleResponse::id)
-                .containsExactly(1L, 2L);
+        Page<MotorcycleResponse> page = service.findAll(0, 20);
+
+        assertThat(page.getContent()).extracting(MotorcycleResponse::id).containsExactly(1L, 2L);
+        assertThat(page.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void findAll_withSizeAboveMax_isCappedAt100() {
+        when(repository.findAll(any(Pageable.class))).thenReturn(Page.empty());
+
+        service.findAll(2, 500);
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(repository).findAll(pageable.capture());
+        assertThat(pageable.getValue().getPageNumber()).isEqualTo(2);
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(100);
     }
 
     @Test

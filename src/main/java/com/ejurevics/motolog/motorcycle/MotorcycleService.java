@@ -1,12 +1,16 @@
 package com.ejurevics.motolog.motorcycle;
 
+import com.ejurevics.motolog.shared.pagination.PageRequests;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-
 @Service
 public class MotorcycleService {
+
+    /** Ordenação fixa da listagem: modelo A→Z; id desempata modelos iguais e deixa a paginação estável. */
+    static final Sort LIST_ORDER = Sort.by("model", "id");
 
     private final MotorcycleRepository repository;
 
@@ -24,10 +28,9 @@ public class MotorcycleService {
     }
 
     @Transactional(readOnly = true)
-    public List<MotorcycleResponse> findAll() {
-        return repository.findAll().stream()
-                .map(MotorcycleMapper::toResponse)
-                .toList();
+    public Page<MotorcycleResponse> findAll(int page, int size) {
+        return repository.findAll(PageRequests.of(page, size, LIST_ORDER))
+                .map(MotorcycleMapper::toResponse);
     }
 
     @Transactional(readOnly = true)

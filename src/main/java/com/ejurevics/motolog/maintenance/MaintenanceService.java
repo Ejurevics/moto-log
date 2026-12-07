@@ -2,11 +2,13 @@ package com.ejurevics.motolog.maintenance;
 
 import com.ejurevics.motolog.motorcycle.Motorcycle;
 import com.ejurevics.motolog.motorcycle.MotorcycleService;
+import com.ejurevics.motolog.shared.pagination.PageRequests;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @Service
 public class MaintenanceService {
@@ -17,6 +19,9 @@ public class MaintenanceService {
     /** Limites usados quando o filtro de período não é informado. */
     static final LocalDate MIN_DATE = LocalDate.of(1900, 1, 1);
     static final LocalDate MAX_DATE = LocalDate.of(9999, 12, 31);
+
+    /** Ordenação fixa: mais recente primeiro; no mesmo dia, a cadastrada por último primeiro. */
+    static final Sort LIST_ORDER = Sort.by(Sort.Order.desc("serviceDate"), Sort.Order.desc("id"));
 
     private final MaintenanceRepository repository;
     private final MotorcycleService motorcycleService;
@@ -37,19 +42,18 @@ public class MaintenanceService {
     }
 
     @Transactional(readOnly = true)
-    public List<MaintenanceResponse> findAll(Long motorcycleId, LocalDate from, LocalDate to) {
+    public Page<MaintenanceResponse> findAll(Long motorcycleId, LocalDate from, LocalDate to, int page, int size) {
         if (from != null && to != null && from.isAfter(to)) {
             throw new InvalidPeriodException(from, to);
         }
         motorcycleService.findEntityById(motorcycleId);
 
-        return repository.findByMotorcycleIdAndServiceDateBetweenOrderByServiceDateDescIdDesc(
+        return repository.findByMotorcycleIdAndServiceDateBetween(
                         motorcycleId,
                         from != null ? from : MIN_DATE,
-                        to != null ? to : MAX_DATE)
-                .stream()
-                .map(MaintenanceMapper::toResponse)
-                .toList();
+                        to != null ? to : MAX_DATE,
+                        PageRequests.of(page, size, LIST_ORDER))
+                .map(MaintenanceMapper::toResponse);
     }
 
     @Transactional(readOnly = true)

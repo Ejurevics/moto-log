@@ -3,6 +3,9 @@ package com.ejurevics.motolog.motorcycle;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -151,15 +154,38 @@ class MotorcycleControllerTest {
     }
 
     @Test
-    void findAll_returnsList() throws Exception {
-        when(service.findAll()).thenReturn(List.of(
+    void findAll_returnsPageWithMetadataAndDefaults() throws Exception {
+        when(service.findAll(0, 20)).thenReturn(new PageImpl<>(List.of(
                 new MotorcycleResponse(1L, "CG 160", 2020, 100, null),
-                new MotorcycleResponse(2L, "XRE 300", 2023, 200, "ABC1D23")));
+                new MotorcycleResponse(2L, "XRE 300", 2023, 200, "ABC1D23")), PageRequest.of(0, 20), 2));
 
         mockMvc.perform(get("/motorcycles"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[1].model").value("XRE 300"));
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[1].model").value("XRE 300"))
+                .andExpect(jsonPath("$.page.size").value(20))
+                .andExpect(jsonPath("$.page.number").value(0))
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.page.totalPages").value(1));
+    }
+
+    @Test
+    void findAll_passesPageParams() throws Exception {
+        when(service.findAll(2, 5)).thenReturn(Page.empty(PageRequest.of(2, 5)));
+
+        mockMvc.perform(get("/motorcycles").param("page", "2").param("size", "5"))
+                .andExpect(status().isOk());
+
+        verify(service).findAll(2, 5);
+    }
+
+    @Test
+    void findAll_withInvalidPageParams_returns400() throws Exception {
+        mockMvc.perform(get("/motorcycles").param("page", "-1").param("size", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.page").exists())
+                .andExpect(jsonPath("$.errors.size").exists());
+        verifyNoInteractions(service);
     }
 
     @Test

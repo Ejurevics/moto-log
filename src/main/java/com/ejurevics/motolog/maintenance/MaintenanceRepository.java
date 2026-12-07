@@ -1,19 +1,20 @@
 package com.ejurevics.motolog.maintenance;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Optional;
 
 interface MaintenanceRepository extends JpaRepository<Maintenance, Long> {
 
     Optional<Maintenance> findByIdAndMotorcycleId(Long id, Long motorcycleId);
 
-    List<Maintenance> findByMotorcycleIdAndServiceDateBetweenOrderByServiceDateDescIdDesc(
-            Long motorcycleId, LocalDate from, LocalDate to);
+    Page<Maintenance> findByMotorcycleIdAndServiceDateBetween(
+            Long motorcycleId, LocalDate from, LocalDate to, Pageable pageable);
 
     /**
      * Maior km entre as manutenções da moto com data ANTERIOR a {@code date},
