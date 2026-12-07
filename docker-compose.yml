@@ -16,5 +16,20 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build: .
+    image: moto-log:local
+    container_name: motolog-api
+    environment:
+      # Dentro da rede do compose, o banco é acessado pelo nome do serviço, não por localhost.
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres-data:
