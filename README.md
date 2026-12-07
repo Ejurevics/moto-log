@@ -5,7 +5,7 @@ API REST para registrar e consultar o histórico de manutenção de uma moto, co
 [![CI](https://github.com/Ejurevics/moto-log/actions/workflows/ci.yml/badge.svg)](https://github.com/Ejurevics/moto-log/actions/workflows/ci.yml)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
 
-> 🚧 **Em desenvolvimento.** O backend já cadastra motos e registra manutenções com regras de km, filtro por período e paginação, com testes de integração contra PostgreSQL real. Próximos passos: Docker da API, release `v0.1.0` e login.
+> 🚧 **Em desenvolvimento.** O backend já cadastra motos e registra manutenções com regras de km, filtro por período e paginação, com testes de integração contra PostgreSQL real. A API roda em Docker com um comando. Próximos passos: release `v0.1.0` e login.
 
 ## Stack
 
@@ -14,13 +14,13 @@ API REST para registrar e consultar o histórico de manutenção de uma moto, co
 - **Documentação da API:** Swagger UI / OpenAPI (springdoc)
 - **Observabilidade:** Spring Boot Actuator (`/actuator/health`)
 - **Testes:** JUnit 5, Mockito, MockMvc, Testcontainers (PostgreSQL real nos testes de integração)
-- **Infra:** Docker Compose, GitHub Actions, Dependabot
+- **Infra:** Docker (imagem multi-stage), Docker Compose, GitHub Actions, Dependabot
 - **Front-end (planejado):** React, TypeScript, Vite, Tailwind
 
 ## Requisitos
 
-- [JDK 21](https://adoptium.net/temurin/releases/?version=21)
 - [Docker](https://docs.docker.com/get-docker/) com Docker Compose
+- [JDK 21](https://adoptium.net/temurin/releases/?version=21), só para rodar a API fora do Docker ou rodar os testes
 
 O Maven não precisa estar instalado: o projeto usa o Maven Wrapper (`mvnw`).
 
@@ -34,19 +34,15 @@ O Maven não precisa estar instalado: o projeto usa o Maven Wrapper (`mvnw`).
    cp .env.example .env
    ```
 
-2. Suba o PostgreSQL:
+2. Suba o banco e a API:
 
    ```bash
-   docker compose up -d
+   docker compose up -d --build
    ```
 
-3. Inicie a API (no Windows, use `mvnw.cmd` no lugar de `./mvnw`):
+   O `--build` gera a imagem da API a partir do código. Na primeira vez demora alguns minutos.
 
-   ```bash
-   ./mvnw spring-boot:run
-   ```
-
-4. Confira se está tudo de pé:
+3. Confira se está tudo de pé:
 
    ```bash
    curl http://localhost:8080/actuator/health
@@ -54,7 +50,18 @@ O Maven não precisa estar instalado: o projeto usa o Maven Wrapper (`mvnw`).
 
    Resposta esperada: `{"groups":["liveness","readiness"],"status":"UP"}`. O status só fica `UP` se a API conseguir falar com o banco.
 
-5. Abra a documentação interativa em <http://localhost:8080/swagger-ui.html> para testar os endpoints pelo navegador.
+4. Abra a documentação interativa em <http://localhost:8080/swagger-ui.html> para testar os endpoints pelo navegador.
+
+Para parar, use `docker compose down`. Os dados ficam guardados no volume `postgres-data`.
+
+### Desenvolvimento sem o container da API
+
+Para rodar a API pela IDE ou pelo Maven, suba só o banco (no Windows, use `mvnw.cmd` no lugar de `./mvnw`):
+
+```bash
+docker compose up -d postgres
+./mvnw spring-boot:run
+```
 
 ## Uso
 
@@ -204,7 +211,8 @@ A API lê a configuração de variáveis de ambiente. Em desenvolvimento, elas v
 | `DB_USERNAME` | Compose e API | Usuário do banco | `motolog` |
 | `DB_PASSWORD` | Compose e API | Senha do banco | `troque-esta-senha` |
 | `DB_PORT` | Docker Compose | Porta exposta na sua máquina (padrão `5432`) | `5432` |
-| `DB_URL` | API | URL JDBC de conexão | `jdbc:postgresql://localhost:5432/motolog` |
+| `DB_URL` | API fora do Docker | URL JDBC de conexão. No compose, a API usa `jdbc:postgresql://postgres:5432/${DB_NAME}` | `jdbc:postgresql://localhost:5432/motolog` |
+| `API_PORT` | Docker Compose | Porta da API na sua máquina (padrão `8080`) | `8080` |
 
 ## Testes
 
@@ -222,14 +230,14 @@ Os testes de integração usam o [Testcontainers](https://testcontainers.com/) p
 | Camada web | Validação, status HTTP, formato JSON e dos erros | `@WebMvcTest`, MockMvc |
 | Integração | Fluxos completos via HTTP com banco real: consultas da regra de km, filtro por período, paginação e restrições | `@SpringBootTest`, MockMvc, Testcontainers |
 
-No CI (GitHub Actions), o build e todos os testes rodam em todo pull request.
+No CI (GitHub Actions), o build, todos os testes e o build da imagem Docker rodam em todo pull request.
 
 ## Estrutura
 
 ```text
 moto-log/
 ├── .github/
-│   ├── workflows/ci.yml        # build e testes em todo PR
+│   ├── workflows/ci.yml        # build, testes e imagem Docker em todo PR
 │   └── dependabot.yml          # atualização semanal de dependências
 ├── docs/adr/                   # decisões de arquitetura
 ├── src/
@@ -242,7 +250,8 @@ moto-log/
 │   │       ├── application.yml
 │   │       └── db/migration/   # scripts SQL versionados (Flyway)
 │   └── test/java/com/ejurevics/motolog/
-├── docker-compose.yml          # PostgreSQL para desenvolvimento
+├── Dockerfile                  # imagem da API (build multi-stage)
+├── docker-compose.yml          # PostgreSQL + API
 ├── .env.example                # modelo das variáveis de ambiente
 └── pom.xml
 ```
