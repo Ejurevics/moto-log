@@ -117,6 +117,40 @@ class MotorcycleServiceTest {
     }
 
     @Test
+    void update_withKmBelowHighestMaintenance_throws422() {
+        Motorcycle existing = withId(new Motorcycle("CG 160", 2020, 12_000, null), 1L);
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.findMaxMaintenanceKm(1L)).thenReturn(Optional.of(11_000));
+
+        assertThatThrownBy(() -> service.update(1L, new MotorcycleRequest("CG 160", 2020, 10_999, null)))
+                .isInstanceOf(KmBelowLastMaintenanceException.class)
+                .hasMessage("O km atual (10999) não pode ser menor que o da manutenção de maior km (11000 km).");
+        assertThat(existing.getCurrentKm()).isEqualTo(12_000);
+    }
+
+    @Test
+    void update_withKmEqualToHighestMaintenance_isAccepted() {
+        Motorcycle existing = withId(new Motorcycle("CG 160", 2020, 12_000, null), 1L);
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.findMaxMaintenanceKm(1L)).thenReturn(Optional.of(11_000));
+
+        MotorcycleResponse response = service.update(1L, new MotorcycleRequest("CG 160", 2020, 11_000, null));
+
+        assertThat(response.currentKm()).isEqualTo(11_000);
+    }
+
+    @Test
+    void delete_withMaintenances_throws409AndKeepsHistory() {
+        Motorcycle existing = withId(new Motorcycle("CG 160", 2020, 100, null), 1L);
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.hasMaintenances(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.delete(1L))
+                .isInstanceOf(MotorcycleHasMaintenancesException.class);
+        verify(repository, never()).delete(any());
+    }
+
+    @Test
     void delete_removesExistingMotorcycle() {
         Motorcycle existing = withId(new Motorcycle("CG 160", 2020, 100, null), 1L);
         when(repository.findById(1L)).thenReturn(Optional.of(existing));
