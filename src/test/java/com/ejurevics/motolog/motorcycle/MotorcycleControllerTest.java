@@ -1,0 +1,221 @@
+package com.ejurevics.motolog.motorcycle;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.Year;
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(MotorcycleController.class)
+class MotorcycleControllerTest {
+
+    private static final String VALID_BODY = """
+            {"model": "CG 160", "modelYear": 2020, "currentKm": 15300, "plate": "ABC1D23"}
+            """;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private MotorcycleService service;
+
+    @Test
+    void create_returns201WithLocation() throws Exception {
+        when(service.create(any())).thenReturn(new MotorcycleResponse(1L, "CG 160", 2020, 15300, "ABC1D23"));
+
+        mockMvc.perform(post("/motorcycles").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/motorcycles/1"))
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.plate").value("ABC1D23"));
+    }
+
+    @Test
+    void create_withMissingFields_returns400WithFieldErrors() throws Exception {
+        mockMvc.perform(post("/motorcycles").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Dados inválidos"))
+                .andExpect(jsonPath("$.errors.model").value("não deve estar em branco"))
+                .andExpect(jsonPath("$.errors.modelYear").exists())
+                .andExpect(jsonPath("$.errors.currentKm").exists())
+                .andExpect(jsonPath("$.errors.plate").doesNotExist());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void create_withYearBefore1900_returns400() throws Exception {
+        String body = """
+                {"model": "CG 160", "modelYear": 1899, "currentKm": 0}
+                """;
+
+        mockMvc.perform(post("/motorcycles").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.modelYear").exists());
+    }
+
+    @Test
+    void create_withNextYear_isAccepted() throws Exception {
+        int nextYear = Year.now().getValue() + 1;
+        String body = """
+                {"model": "CG 160", "modelYear": %d, "currentKm": 0}
+                """.formatted(nextYear);
+        when(service.create(any())).thenReturn(new MotorcycleResponse(1L, "CG 160", nextYear, 0, null));
+
+        mockMvc.perform(post("/motorcycles").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void create_withYearTwoYearsAhead_returns400() throws Exception {
+        String body = """
+                {"model": "CG 160", "modelYear": %d, "currentKm": 0}
+                """.formatted(Year.now().getValue() + 2);
+
+        mockMvc.perform(post("/motorcycles").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.modelYear").exists());
+    }
+
+    @Test
+    void create_withNegativeOrHugeKm_returns400() throws Exception {
+        for (int km : new int[] {-1, 2_000_001}) {
+            String body = """
+                    {"model": "CG 160", "modelYear": 2020, "currentKm": %d}
+                    """.formatted(km);
+
+            mockMvc.perform(post("/motorcycles").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.currentKm").exists());
+        }
+    }
+
+    @Test
+    void create_acceptsOldAndMercosulPlateFormats() throws Exception {
+        when(service.create(any())).thenReturn(new MotorcycleResponse(1L, "CG 160", 2020, 0, "ABC1234"));
+
+        for (String plate : List.of("ABC1234", "abc-1234", "ABC1D23", "abc 1d23")) {
+            String body = """
+                    {"model": "CG 160", "modelYear": 2020, "currentKm": 0, "plate": "%s"}
+                    """.formatted(plate);
+
+            mockMvc.perform(post("/motorcycles").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isCreated());
+        }
+    }
+
+    @Test
+    void create_withInvalidPlate_returns400() throws Exception {
+        for (String plate : List.of("AB1234", "ABCD123", "1BC1234", "ABC12345")) {
+            String body = """
+                    {"model": "CG 160", "modelYear": 2020, "currentKm": 0, "plate": "%s"}
+                    """.formatted(plate);
+
+            mockMvc.perform(post("/motorcycles").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.plate").exists());
+        }
+    }
+
+    @Test
+    void create_withDuplicatePlate_returns409() throws Exception {
+        when(service.create(any())).thenThrow(new DuplicatePlateException("ABC1D23"));
+
+        mockMvc.perform(post("/motorcycles").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.detail").value("Já existe uma moto com a placa ABC1D23."));
+    }
+
+    @Test
+    void create_withMalformedJson_returns400() throws Exception {
+        mockMvc.perform(post("/motorcycles").contentType(MediaType.APPLICATION_JSON).content("{\"model\": "))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void findAll_returnsList() throws Exception {
+        when(service.findAll()).thenReturn(List.of(
+                new MotorcycleResponse(1L, "CG 160", 2020, 100, null),
+                new MotorcycleResponse(2L, "XRE 300", 2023, 200, "ABC1D23")));
+
+        mockMvc.perform(get("/motorcycles"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[1].model").value("XRE 300"));
+    }
+
+    @Test
+    void findById_returns200() throws Exception {
+        when(service.findById(1L)).thenReturn(new MotorcycleResponse(1L, "CG 160", 2020, 100, null));
+
+        mockMvc.perform(get("/motorcycles/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.model").value("CG 160"));
+    }
+
+    @Test
+    void findById_whenMissing_returns404ProblemDetail() throws Exception {
+        when(service.findById(99L)).thenThrow(new MotorcycleNotFoundException(99L));
+
+        mockMvc.perform(get("/motorcycles/99"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("Content-Type", MediaType.APPLICATION_PROBLEM_JSON_VALUE))
+                .andExpect(jsonPath("$.title").value("Recurso não encontrado"))
+                .andExpect(jsonPath("$.detail").value("Moto com id 99 não encontrada."));
+    }
+
+    @Test
+    void findById_withNonNumericId_returns400() throws Exception {
+        mockMvc.perform(get("/motorcycles/abc"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void update_returns200() throws Exception {
+        when(service.update(eq(1L), any())).thenReturn(new MotorcycleResponse(1L, "CG 160", 2020, 15300, "ABC1D23"));
+
+        mockMvc.perform(put("/motorcycles/1").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentKm").value(15300));
+    }
+
+    @Test
+    void update_withInvalidBody_returns400() throws Exception {
+        mockMvc.perform(put("/motorcycles/1").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void delete_returns204() throws Exception {
+        mockMvc.perform(delete("/motorcycles/1"))
+                .andExpect(status().isNoContent());
+        verify(service).delete(1L);
+    }
+
+    @Test
+    void delete_whenMissing_returns404() throws Exception {
+        doThrow(new MotorcycleNotFoundException(99L)).when(service).delete(99L);
+
+        mockMvc.perform(delete("/motorcycles/99"))
+                .andExpect(status().isNotFound());
+    }
+}
