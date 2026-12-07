@@ -33,3 +33,16 @@ jobs:
 
       - name: Build e testes
         run: ./mvnw -B verify
+
+  docker:
+    name: Imagem Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Só confere se a imagem builda; ela não é publicada em nenhum registry.
+      - name: Build da imagem
+        run: docker build -t moto-log:ci .
