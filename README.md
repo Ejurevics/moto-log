@@ -230,14 +230,17 @@ Os testes de integração usam o [Testcontainers](https://testcontainers.com/) p
 | Camada web | Validação, status HTTP, formato JSON e dos erros | `@WebMvcTest`, MockMvc |
 | Integração | Fluxos completos via HTTP com banco real: consultas da regra de km, filtro por período, paginação e restrições | `@SpringBootTest`, MockMvc, Testcontainers |
 
-No CI (GitHub Actions), o build, todos os testes e o build da imagem Docker rodam em todo pull request.
+No CI (GitHub Actions), o build, todos os testes e o build da imagem Docker rodam em todo pull request. Também rodam a análise estática do [CodeQL](https://codeql.github.com/) (código Java e workflows) e a revisão de dependências, que bloqueia dependências com vulnerabilidade alta ou crítica.
 
 ## Estrutura
 
 ```text
 moto-log/
 ├── .github/
-│   ├── workflows/ci.yml        # build, testes e imagem Docker em todo PR
+│   ├── workflows/
+│   │   ├── ci.yml              # build, testes e imagem Docker em todo PR
+│   │   ├── codeql.yml          # análise estática de segurança
+│   │   └── dependency-review.yml # bloqueia dependências vulneráveis
 │   └── dependabot.yml          # atualização semanal de dependências
 ├── docs/adr/                   # decisões de arquitetura
 ├── src/
@@ -253,6 +256,7 @@ moto-log/
 ├── Dockerfile                  # imagem da API (build multi-stage)
 ├── docker-compose.yml          # PostgreSQL + API
 ├── .env.example                # modelo das variáveis de ambiente
+├── SECURITY.md                 # como reportar vulnerabilidades
 └── pom.xml
 ```
 
@@ -263,6 +267,10 @@ O código é organizado **por funcionalidade**, cada uma com suas camadas de con
 - [ADR 0001: Estrutura de pacotes por funcionalidade](docs/adr/0001-estrutura-de-pacotes-por-funcionalidade.md)
 - [ADR 0002: Migrations com Flyway](docs/adr/0002-migrations-com-flyway.md)
 - [ADR 0003: Testes de integração com Testcontainers](docs/adr/0003-testes-de-integracao-com-testcontainers.md)
+
+## Segurança
+
+Encontrou uma vulnerabilidade? Não abra issue pública: veja como reportar em [SECURITY.md](SECURITY.md).
 
 ## Roadmap
 
