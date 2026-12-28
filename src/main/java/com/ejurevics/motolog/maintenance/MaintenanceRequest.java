@@ -15,9 +15,10 @@ import java.time.LocalDate;
 @Schema(description = "Dados para registrar ou editar uma manutenção")
 public record MaintenanceRequest(
 
-        @Schema(description = "Data do serviço (não pode ser futura)", example = "2026-11-20")
+        @Schema(description = "Data do serviço (de 1900 até hoje)", example = "2026-11-20")
         @NotNull
         @PastOrPresent
+        @MinServiceDate
         LocalDate serviceDate,
 
         @Schema(description = "Quilometragem no momento do serviço", example = "15300")

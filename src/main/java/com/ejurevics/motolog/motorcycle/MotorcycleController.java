@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.ProblemDetail;
@@ -59,7 +60,7 @@ class MotorcycleController {
             content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     PagedModel<MotorcycleResponse> findAll(
             @Parameter(description = "Número da página, começando em 0")
-            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(PageRequests.MAX_PAGE) int page,
             @Parameter(description = "Itens por página (máximo " + PageRequests.MAX_SIZE + ")")
             @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) @Min(1) int size) {
         return new PagedModel<>(service.findAll(page, size));
