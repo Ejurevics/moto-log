@@ -91,7 +91,7 @@ Especificação OpenAPI em JSON: <http://localhost:8080/v3/api-docs>.
 
 ### Paginação
 
-As listagens são paginadas com os parâmetros `page` (começa em `0`) e `size` (padrão `20`, máximo `100`; valores maiores viram `100`). A ordenação é fixa: motos por modelo (A→Z) e manutenções da mais recente para a mais antiga.
+As listagens são paginadas com os parâmetros `page` (de `0` a `1000000`) e `size` (padrão `20`, máximo `100`; valores maiores viram `100`). A ordenação é fixa: motos por modelo (A→Z) e manutenções da mais recente para a mais antiga.
 
 ```bash
 curl "http://localhost:8080/motorcycles?page=0&size=20"
@@ -145,7 +145,7 @@ Uma moto com manutenções registradas não pode ser excluída (`409`): o histó
 
 | Campo | Regra |
 | --- | --- |
-| `serviceDate` | Obrigatória, no formato `AAAA-MM-DD`, sem data futura |
+| `serviceDate` | Obrigatória, no formato `AAAA-MM-DD`, de 1900 até hoje |
 | `km` | Obrigatório, inteiro de 0 a 2.000.000, respeitando a ordem cronológica (veja abaixo) |
 | `type` | Obrigatório: `OIL_CHANGE`, `CHAIN_KIT`, `TIRES`, `BRAKES`, `FILTERS`, `SPARK_PLUG`, `BATTERY`, `GENERAL_REVIEW` ou `OTHER` |
 | `cost` | Obrigatório, maior ou igual a zero, até 2 casas decimais (zero para serviços na garantia) |

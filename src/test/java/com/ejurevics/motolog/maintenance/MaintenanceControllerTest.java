@@ -227,4 +227,24 @@ class MaintenanceControllerTest {
         mockMvc.perform(delete(BASE + "/99"))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void create_withDateBefore1900_returns400() throws Exception {
+        String body = """
+                {"serviceDate": "1899-12-31", "km": 100, "type": "OIL_CHANGE", "cost": 10}
+                """;
+
+        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.serviceDate").value("deve ser a partir de 01/01/1900"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void findAll_withPageAboveMax_returns400() throws Exception {
+        mockMvc.perform(get(BASE).param("page", "1000001"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.page").exists());
+        verifyNoInteractions(service);
+    }
 }

@@ -103,4 +103,11 @@ class MotorcycleApiIntegrationTest extends IntegrationTest {
         mockMvc.perform(get("/motorcycles/" + id))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void findAll_withLargestPageAndSize_returnsEmptyPage() throws Exception {
+        mockMvc.perform(get("/motorcycles").param("page", "1000000").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(0));
+    }
 }

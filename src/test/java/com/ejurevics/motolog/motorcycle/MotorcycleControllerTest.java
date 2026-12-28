@@ -3,6 +3,7 @@ package com.ejurevics.motolog.motorcycle;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -13,6 +14,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.Year;
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -23,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -261,5 +265,34 @@ class MotorcycleControllerTest {
 
         mockMvc.perform(delete("/motorcycles/99"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void findAll_withPageAboveMax_returns400() throws Exception {
+        mockMvc.perform(get("/motorcycles").param("page", "1000001"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.page").exists());
+        verifyNoInteractions(service);
+    }
+
+    /** Duas requisições simultâneas com a mesma placa: o UNIQUE do banco barra a segunda e a API devolve 409. */
+    @Test
+    void create_whenDatabaseConstraintIsViolated_returns409WithoutLeakingDetails() throws Exception {
+        when(service.create(any())).thenThrow(new DataIntegrityViolationException("uk_motorcycle_plate"));
+
+        mockMvc.perform(post("/motorcycles").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Conflito"))
+                .andExpect(content().string(not(containsString("uk_motorcycle_plate"))));
+    }
+
+    @Test
+    void findById_whenUnexpectedError_returns500WithoutLeakingDetails() throws Exception {
+        when(service.findById(1L)).thenThrow(new IllegalStateException("detalhe interno"));
+
+        mockMvc.perform(get("/motorcycles/1"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.title").value("Erro interno"))
+                .andExpect(content().string(not(containsString("detalhe interno"))));
     }
 }
