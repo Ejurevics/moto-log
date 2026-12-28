@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Estágio 1 (build): compila e empacota com o JDK completo.
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /workspace
 
 # Copia primeiro só o que define as dependências: enquanto o pom.xml não mudar,
@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/root/.m2 sh mvnw -B -q package -DskipTests \
     && java -Djarmode=tools -jar app.jar extract --layers --destination extracted
 
 # Estágio 2 (runtime): só o JRE e o app, sem Maven, código-fonte nem JDK.
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 
 # Roda sem root: se alguém explorar a aplicação, não ganha root no container.
