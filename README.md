@@ -5,7 +5,7 @@ API REST para registrar e consultar o histórico de manutenção de uma moto, co
 [![CI](https://github.com/Ejurevics/moto-log/actions/workflows/ci.yml/badge.svg)](https://github.com/Ejurevics/moto-log/actions/workflows/ci.yml)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
 
-> 🚧 **Em desenvolvimento.** O backend já cadastra motos e registra manutenções com regras de km, filtro por período e paginação, com testes de integração contra PostgreSQL real. A API roda em Docker com um comando. Próximos passos: release `v0.1.0` e login.
+> 🚧 **Em desenvolvimento.** O backend já cadastra motos e registra manutenções com regras de km, filtro por período e paginação, com testes de integração contra PostgreSQL real. A API roda em Docker com um comando. Versão atual: `v0.1.0` (veja o [CHANGELOG](CHANGELOG.md)). Próximos passos: login e deploy.
 
 ## Stack
 
@@ -257,6 +257,7 @@ moto-log/
 ├── docker-compose.yml          # PostgreSQL + API
 ├── .env.example                # modelo das variáveis de ambiente
 ├── SECURITY.md                 # como reportar vulnerabilidades
+├── CHANGELOG.md                # o que mudou em cada versão
 └── pom.xml
 ```
 
@@ -278,7 +279,7 @@ Encontrou uma vulnerabilidade? Não abra issue pública: veja como reportar em [
 - [x] CRUD de motos
 - [x] Manutenções com regras de km e custo e filtro por período
 - [x] Testes de integração, Swagger e paginação
-- [ ] Docker da API e release `v0.1.0`
+- [x] Docker da API e release `v0.1.0`
 - [ ] Login com Spring Security + JWT
 - [ ] Deploy da API e do banco, com backup
 - [ ] Front-end React + TypeScript responsivo

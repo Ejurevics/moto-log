@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.ejurevics</groupId>
     <artifactId>moto-log</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>0.1.0</version>
     <name>moto-log</name>
     <description>API para registrar e consultar a manutenção de uma moto</description>
     <url>https://github.com/Ejurevics/moto-log</url>
