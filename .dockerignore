@@ -1,0 +1,15 @@
+# Só o necessário para o build entra no contexto do Docker.
+target/
+.git/
+.github/
+.idea/
+.vscode/
+docs/
+*.iml
+*.log
+
+# Segredos e contexto local nunca entram na imagem
+.env
+.env.*
+CLAUDE.md
+.claude/
