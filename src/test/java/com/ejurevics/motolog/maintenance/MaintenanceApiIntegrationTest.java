@@ -131,4 +131,16 @@ class MaintenanceApiIntegrationTest extends IntegrationTest {
         postMaintenance(999, "2026-03-01", 1_000).andExpect(status().isNotFound());
         mockMvc.perform(get("/motorcycles/999/maintenances")).andExpect(status().isNotFound());
     }
+
+    @Test
+    void create_withOldestAcceptedDate_appearsInListWithoutFilter() throws Exception {
+        long moto = createMotorcycle("CG 160", 0, null);
+        createMaintenance(moto, "1900-01-01", 0);
+        postMaintenance(moto, "1899-12-31", 0).andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/motorcycles/" + moto + "/maintenances"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].serviceDate").value("1900-01-01"));
+    }
 }

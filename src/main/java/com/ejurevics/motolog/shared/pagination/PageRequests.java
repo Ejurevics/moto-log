@@ -11,6 +11,9 @@ public final class PageRequests {
 
     public static final int MAX_SIZE = 100;
 
+    /** Mantém page * size dentro do limite de um int; acima dele o Spring Data falha ao montar a consulta. */
+    public static final int MAX_PAGE = 1_000_000;
+
     private PageRequests() {
     }
 
