@@ -6,6 +6,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não publicado]
 
+### Adicionado
+
+- Login com `POST /auth/login`, que devolve um token JWT com validade de 12 horas (configurável).
+- Variáveis `AUTH_USERNAME`, `AUTH_PASSWORD_HASH`, `JWT_SECRET` e `JWT_EXPIRATION`. Sem as três primeiras, a API não sobe.
+
+### Alterado
+
+- **Incompatível:** todos os endpoints de motos e manutenções agora exigem o token no header `Authorization` e respondem `401` sem ele. Health e Swagger continuam públicos.
+
 ## [0.1.0] - 2026-12-07
 
 Primeira versão do backend.
