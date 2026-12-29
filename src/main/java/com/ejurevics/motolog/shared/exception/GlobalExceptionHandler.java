@@ -8,6 +8,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -55,6 +58,27 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /** Login recusado. A mensagem não diz se o errado foi o usuário ou a senha, para não ajudar quem tenta adivinhar. */
+    @ExceptionHandler(BadCredentialsException.class)
+    ResponseEntity<ProblemDetail> handleBadCredentials(BadCredentialsException ex) {
+        return unauthorized("Usuário ou senha inválidos.");
+    }
+
+    /** Requisição sem token, ou com token inválido ou vencido. */
+    @ExceptionHandler(AuthenticationException.class)
+    ResponseEntity<ProblemDetail> handleAuthentication(AuthenticationException ex) {
+        return unauthorized("Token ausente, inválido ou expirado.");
+    }
+
+    /** Usuário autenticado, mas sem permissão. */
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail handleAccessDenied(AccessDeniedException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.FORBIDDEN, "Você não tem permissão para esta operação.");
+        problem.setTitle("Acesso negado");
+        return problem;
+    }
+
     /** Rede de segurança: restrição do banco violada (ex.: duas requisições simultâneas com a mesma placa). */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail handleDataIntegrity(DataIntegrityViolationException ex) {
@@ -76,6 +100,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 HttpStatus.INTERNAL_SERVER_ERROR, "Ocorreu um erro inesperado. Tente novamente mais tarde.");
         problem.setTitle("Erro interno");
         return problem;
+    }
+
+    private static ResponseEntity<ProblemDetail> unauthorized(String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, detail);
+        problem.setTitle("Não autenticado");
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                .body(problem);
     }
 
     /** Parâmetros de query/path inválidos (ex.: page=-1): devolve 400 com o problema de cada parâmetro. */

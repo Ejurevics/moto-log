@@ -1,0 +1,7 @@
+# Só para os testes: o Spring lê este arquivo junto com o application.yml principal, e estes valores vencem.
+# Credenciais fictícias. O hash corresponde a TestCredentials.PASSWORD.
+auth:
+  username: teste
+  password-hash: "$2y$10$zbwucmb5vaFuSUJiWsedmemGxh4KvqOl4gsdfZggsPWUldOmE3xGm"
+  jwt-secret: chave-ficticia-usada-somente-nos-testes
+  jwt-expiration: 12h

@@ -8,6 +8,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -18,10 +19,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Base dos testes de integração: sobe a aplicação inteira contra um PostgreSQL real (Testcontainers)
  * e faz requisições HTTP simuladas com MockMvc. Todas as subclasses compartilham o mesmo contexto
  * e o mesmo container; o banco é limpo antes de cada teste.
+ * As requisições usam um usuário simulado; o login de verdade é testado em AuthApiIntegrationTest.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+@WithMockUser
 public abstract class IntegrationTest {
 
     @Autowired

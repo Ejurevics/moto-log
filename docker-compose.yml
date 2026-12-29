@@ -20,6 +20,11 @@ services:
     build: .
     image: moto-log:local
     container_name: motolog-api
+    # Entrega o login (AUTH_*, JWT_*) à API. O formato raw não interpreta o "$" do hash BCrypt;
+    # em "environment", o Compose cortaria o hash.
+    env_file:
+      - path: .env
+        format: raw
     environment:
       # Dentro da rede do compose, o banco é acessado pelo nome do serviço, não por localhost.
       DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME}
