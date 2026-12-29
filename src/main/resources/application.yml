@@ -19,6 +19,13 @@ spring:
     locale: pt_BR
     locale-resolver: fixed
 
+# Login do usuário único (ADR 0004). Sem usuário, hash ou chave, a aplicação não sobe.
+auth:
+  username: ${AUTH_USERNAME}
+  password-hash: ${AUTH_PASSWORD_HASH}
+  jwt-secret: ${JWT_SECRET}
+  jwt-expiration: ${JWT_EXPIRATION:12h}
+
 management:
   endpoints:
     web:
