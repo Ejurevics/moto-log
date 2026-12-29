@@ -60,19 +60,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     /** Login recusado. A mensagem não diz se o errado foi o usuário ou a senha, para não ajudar quem tenta adivinhar. */
     @ExceptionHandler(BadCredentialsException.class)
-    ResponseEntity<ProblemDetail> handleBadCredentials(BadCredentialsException ex) {
+    ResponseEntity<ProblemDetail> handleBadCredentials() {
         return unauthorized("Usuário ou senha inválidos.");
     }
 
     /** Requisição sem token, ou com token inválido ou vencido. */
     @ExceptionHandler(AuthenticationException.class)
-    ResponseEntity<ProblemDetail> handleAuthentication(AuthenticationException ex) {
+    ResponseEntity<ProblemDetail> handleAuthentication() {
         return unauthorized("Token ausente, inválido ou expirado.");
     }
 
     /** Usuário autenticado, mas sem permissão. */
     @ExceptionHandler(AccessDeniedException.class)
-    ProblemDetail handleAccessDenied(AccessDeniedException ex) {
+    ProblemDetail handleAccessDenied() {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.FORBIDDEN, "Você não tem permissão para esta operação.");
         problem.setTitle("Acesso negado");
